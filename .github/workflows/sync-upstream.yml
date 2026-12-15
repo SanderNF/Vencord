@@ -1,4 +1,4 @@
-name: Sync with upstream
+name: Daily sync
 on:
     schedule:
         - cron: "0 6 * * *"
@@ -9,7 +9,28 @@ jobs:
     sync:
         runs-on: ubuntu-latest
         steps:
-            - name: Fast-forward main from Vendicated/Vencord
-              run: gh repo sync "$GITHUB_REPOSITORY" --source Vendicated/Vencord
-              env:
-                  GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+            - name: Check out fork
+              uses: actions/checkout@v4
+              with:
+                  fetch-depth: 0
+
+            - name: Merge upstream Vencord
+              run: |
+                  git config user.name "github-actions[bot]"
+                  git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+                  git remote add upstream https://github.com/Vendicated/Vencord.git
+                  git fetch --quiet upstream main
+                  git merge --no-edit upstream/main
+
+            - name: Refresh WaveDuck userplugin
+              run: bash scripts/fetch-userplugins.sh
+
+            - name: Commit and push changes
+              run: |
+                  git add -f -A src/userplugins
+                  if git diff --cached --quiet; then
+                      echo "WaveDuck unchanged"
+                  else
+                      git commit -m "chore: refresh WaveDuck userplugin"
+                  fi
+                  git push origin HEAD:main
